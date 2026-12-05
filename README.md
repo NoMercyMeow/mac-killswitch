@@ -10,9 +10,9 @@
 
 ## 下载
 
-点这里下载：[mac-killswitch-1.0.0.zip](https://github.com/NoMercyMeow/mac-killswitch/archive/refs/tags/v1.0.0.zip)，解压到任意位置（比如“下载”文件夹）。
+点这里下载：[mac-killswitch.zip](https://github.com/NoMercyMeow/mac-killswitch/archive/refs/heads/main.zip)（或到 [Releases](https://github.com/NoMercyMeow/mac-killswitch/releases) 页面下载正式版本），解压到任意位置（比如“下载”文件夹）。
 
-也可以在本页右上角点绿色的 **Code → Download ZIP** 下载最新代码，效果一样。
+也可以在本页点绿色的 **Code → Download ZIP**，效果一样。
 
 ### 关于“未签名”
 
