@@ -46,6 +46,7 @@ mkdir -p "$APP/Contents/Resources"
 # 用系统自带的 iconutil 把一组 PNG 打包成图标文件（复制到 /tmp 再打包，避开 iCloud）
 cp -R "$ROOT/resources/AppIcon.iconset" "$BUILD/AppIcon.iconset"
 xattr -cr "$BUILD/AppIcon.iconset" 2>/dev/null || true
+cp "$ROOT/scripts/恢复上网.command" "$APP/Contents/Resources/恢复上网.command"   # 保底恢复脚本打包进程序
 iconutil -c icns "$BUILD/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns" || echo "  提示：图标生成失败，程序照常可用，只是显示默认图标。"
 xattr -cr "$BUILD/killswitchd" "$APP" 2>/dev/null || true
 # iCloud 里的文件权限是 600，拷进来后要放宽，否则访达读不到 Info.plist，图标会显示成空白
@@ -138,13 +139,11 @@ sudo cp "$ROOT/resources/com.local.killswitch.menu.plist" "$AGENT_PLIST"
 sudo chown root:wheel "$DAEMON_PLIST" "$AGENT_PLIST"
 sudo chmod 644 "$DAEMON_PLIST" "$AGENT_PLIST"
 
-# 离线紧急恢复文件放在“应用程序”里（聚焦搜索“恢复上网”可找到），不再放桌面
-sudo cp "$ROOT/scripts/恢复上网.command" "/Applications/恢复上网.command"
-sudo chown root:wheel "/Applications/恢复上网.command"
-sudo chmod 755 "/Applications/恢复上网.command"
-rm -f "$HOME/Desktop/恢复上网.command"   # 清掉旧版本放在桌面的那份
+# 恢复功能已经集成进 KillSwitch.app，清掉旧版本单独放的恢复文件
+sudo rm -f "/Applications/恢复上网.command"
+rm -f "$HOME/Desktop/恢复上网.command"
 # 去掉“从网上下载”标记，否则系统会拦截 plist 加载或双击运行
-sudo xattr -cr "$DAEMON_PLIST" "$AGENT_PLIST" "$SUPPORT" /Applications/KillSwitch.app "/Applications/恢复上网.command" 2>/dev/null || true
+sudo xattr -cr "$DAEMON_PLIST" "$AGENT_PLIST" "$SUPPORT" /Applications/KillSwitch.app 2>/dev/null || true
 
 # ---------- 6. 启动并自检 ----------
 tunnel_up() { route -n get default 2>/dev/null | grep -q "interface: utun"; }
@@ -171,4 +170,4 @@ else
     say "安装完成！现在 Shadowrocket 没有连接，所以电脑会暂时没网，小圆点是黄色的。"
     echo "打开 Shadowrocket 连上代理后，小圆点会变绿。"
 fi
-echo "任何时候上不了网：点小圆点 →“紧急恢复”；或者用聚焦搜索（Command + 空格）输入“恢复上网”，打开它即可。"
+echo "任何时候上不了网：点菜单栏图标 →“紧急恢复”；菜单栏图标不见了，就用聚焦搜索（Command + 空格）打开 KillSwitch，在弹出的面板里点“紧急恢复”。"

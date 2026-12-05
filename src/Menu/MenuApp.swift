@@ -7,6 +7,8 @@ import AppKit
 
 @MainActor
 final class Model: ObservableObject {
+    static let shared = Model()
+
     @Published var status: Status?
     @Published var daemonReachable = true
     @Published var busy = false
@@ -170,8 +172,46 @@ final class Model: ObservableObject {
         guard confirm("紧急恢复", "会立刻清除所有保护规则，恢复正常上网。受保护的应用会直接用你的真实 IP。\n\n再次打开保护：点“切换到保护模式”，或重新打开小圆点。",
                       okTitle: "清除规则") else { return }
         Task {
-            _ = await send("off")
+            // 先请后台程序清除；它没反应（卡死或已停止）就直接运行打包在程序里的恢复脚本
+            if await send("off") != "ok" { hardRecover() }
             await poll()
+        }
+    }
+
+    /// 保底恢复：用管理员密码运行 KillSwitch.app 里自带的恢复脚本，不依赖后台程序。
+    func hardRecover() {
+        let bundled = Bundle.main.path(forResource: "恢复上网", ofType: "command") ?? KS.recoveryScriptPath
+        let safe = bundled.replacingOccurrences(of: "'", with: "")
+        let script = "do shell script \"/bin/bash '\(safe)' --no-wait\" with administrator privileges"
+        var err: NSDictionary?
+        NSAppleScript(source: script)?.executeAndReturnError(&err)
+        if err != nil {
+            alert("没有恢复", "没有输入密码，或者恢复出错了。\n最后的办法：打开“终端”，运行 README 里的那一行恢复命令。")
+        } else {
+            alert("已恢复上网", "保护规则已全部清除，后台程序已停止。\n想重新开启保护：点菜单栏图标 →“重新开启保护”。")
+        }
+    }
+
+    /// 手动打开 KillSwitch（聚焦搜索、启动台、访达）时弹出的快捷面板：看状态，必要时一键恢复上网。
+    func showQuickPanel() {
+        Task {
+            let s = await fetchStatus()
+            daemonReachable = (s != nil)
+            if let s { status = s }
+            NSApp.activate(ignoringOtherApps: true)
+            let a = NSAlert()
+            a.messageText = "断网保护"
+            if s == nil {
+                a.informativeText = "后台程序没有运行，现在没有保护。"
+                a.addButton(withTitle: "好")
+                a.addButton(withTitle: "重新开启保护")
+                if a.runModal() == .alertSecondButtonReturn { restartDaemon() }
+                return
+            }
+            a.informativeText = summary + "\n\n上不了网的话，可以在这里一键恢复。"
+            a.addButton(withTitle: "好")
+            a.addButton(withTitle: "紧急恢复（清除所有规则）")
+            if a.runModal() == .alertSecondButtonReturn { emergencyRestore() }
         }
     }
 
@@ -228,10 +268,6 @@ final class Model: ObservableObject {
         }
         alert("卸载完成", "断网保护已经全部删除，网络已恢复正常。")
         NSApp.terminate(nil)
-    }
-
-    func revealRecovery() {
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: KS.recoveryPath)])
     }
 
     func openLog() {
@@ -395,7 +431,6 @@ struct MenuContent: View {
         Divider()
         // 第三组：应急
         Button("紧急恢复（清除所有规则）") { model.emergencyRestore() }
-        Button("在访达中显示“恢复上网”文件") { model.revealRecovery() }
         Divider()
         // 第四组：其他
         Menu("更多") {
@@ -408,9 +443,28 @@ struct MenuContent: View {
     }
 }
 
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // 开机登录时自动启动会带 --login，不打扰；用户手动打开时弹出快捷面板
+        if !CommandLine.arguments.contains("--login") {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                Model.shared.showQuickPanel()
+            }
+        }
+    }
+
+    /// 程序已在运行时，用户再次打开它（例如聚焦搜索 KillSwitch）
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        Task { @MainActor in Model.shared.showQuickPanel() }
+        return false
+    }
+}
+
 @main
 struct KillSwitchApp: App {
-    @StateObject private var model = Model()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @StateObject private var model = Model.shared
 
     var body: some Scene {
         MenuBarExtra {

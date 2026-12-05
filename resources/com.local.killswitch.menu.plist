@@ -7,6 +7,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/Applications/KillSwitch.app/Contents/MacOS/KillSwitch</string>
+        <string>--login</string>
     </array>
     <key>AssociatedBundleIdentifiers</key>
     <array>

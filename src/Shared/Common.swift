@@ -18,8 +18,8 @@ enum KS {
     /// pf 子锚点。系统自带 /etc/pf.conf 里已有 anchor "com.apple/*"，
     /// 所以规则放在这里不需要改 pf.conf。
     static let anchor = "com.apple/000.killswitch"
-    /// 离线紧急恢复文件。放在“应用程序”里，用聚焦搜索“恢复上网”就能找到。
-    static let recoveryPath = "/Applications/恢复上网.command"
+    /// 终端用的离线恢复脚本（同一份也打包在 KillSwitch.app 里）
+    static let recoveryScriptPath = supportDir + "/恢复上网.command"
 }
 
 // MARK: - 配置
