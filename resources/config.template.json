@@ -1,0 +1,16 @@
+{
+  "relay_servers": [
+    { "ip": "203.0.113.10", "port": 443, "protocol": "tcp" }
+  ],
+  "protected_apps": [
+    { "name": "Antigravity", "bundle_paths": ["/Applications/Antigravity.app"], "process_keywords": [] },
+    { "name": "ChatGPT", "bundle_paths": ["/Applications/ChatGPT.app"], "process_keywords": [] },
+    { "name": "Claude", "bundle_paths": ["/Applications/Claude.app", "~/Library/Application Support/Claude/claude-code"], "process_keywords": [] },
+    { "name": "Chrome", "bundle_paths": ["/Applications/Google Chrome.app"], "process_keywords": [] }
+  ],
+  "local_mode_guard": "warn",
+  "allow_lan": false,
+  "boot_protection": true,
+  "captive_minutes": 3,
+  "tunnel_alert_seconds": 3
+}
