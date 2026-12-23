@@ -76,6 +76,7 @@ final class Daemon {
     var lastError: String?
     var lastRulesRestore: Date?
     var loadedRules: String?          // 当前已加载的规则文本
+    var cnListBroken = false          // 国内 IP 列表加载失败过，本次运行内不再使用
     var runningProtected: [(name: String, pid: Int32)] = []
     var guardEvent: GuardEvent?
     var guardSeenPids: Set<Int32> = []      // 本地模式下已经处理过的进程
@@ -137,8 +138,11 @@ final class Daemon {
     }
 
     func buildRules(_ c: Config) -> String {
+        let cnDirect = (c.allowCnDirect ?? false) && !cnListBroken
+            && FileManager.default.fileExists(atPath: KS.cnListPath)
         var lines: [String] = []
         lines.append("# 由 killswitchd 自动生成，请勿手动修改")
+        if cnDirect { lines.append("table <ks_cn> persist file \"\(KS.cnListPath)\"") }
         lines.append("pass quick on lo0 all")
         lines.append("block drop out quick inet6 all")
         let tuns = utunInterfaces()
@@ -155,6 +159,8 @@ final class Daemon {
             lines.append("pass out quick inet to \(lan)")
         }
         lines.append("block drop out quick proto { tcp udp } to any port { 53 853 }")
+        // 放在 DNS 拦截之后、全部拦截之前：国外 IP 仍然只能走代理
+        if cnDirect { lines.append("pass out quick inet proto { tcp udp } to <ks_cn>") }
         lines.append("block drop out quick all")
         return lines.joined(separator: "\n") + "\n"
     }
@@ -165,6 +171,12 @@ final class Daemon {
 
     func anchorHasRules() -> Bool {
         run("/sbin/pfctl", ["-a", KS.anchor, "-s", "rules"]).out.contains("block drop out")
+    }
+
+    func loadRules(_ rules: String) -> (code: Int32, out: String) {
+        FileManager.default.createFile(atPath: KS.rulesPath, contents: rules.data(using: .utf8),
+                                       attributes: [.posixPermissions: 0o644])
+        return run("/sbin/pfctl", ["-a", KS.anchor, "-f", KS.rulesPath])
     }
 
     /// 打开保护。flushStates=true 时清空连接状态表，切断本地模式下建立的旧连接。
@@ -183,10 +195,15 @@ final class Daemon {
                 return fail("无法启用系统防火墙 pf：\(r.out.trimmingCharacters(in: .whitespacesAndNewlines))")
             }
         }
-        let rules = buildRules(c)
-        FileManager.default.createFile(atPath: KS.rulesPath, contents: rules.data(using: .utf8),
-                                       attributes: [.posixPermissions: 0o644])
-        let r = run("/sbin/pfctl", ["-a", KS.anchor, "-f", KS.rulesPath])
+        var rules = buildRules(c)
+        var r = loadRules(rules)
+        if r.code != 0, rules.contains("<ks_cn>") {
+            // 国内 IP 列表有问题时，退回到只放行代理，不能因此失去保护
+            logEvent("国内 IP 列表加载失败，已停用国内直连：\(r.out.trimmingCharacters(in: .whitespacesAndNewlines))")
+            cnListBroken = true
+            rules = buildRules(c)
+            r = loadRules(rules)
+        }
         if r.code != 0 || !anchorHasRules() {
             return fail("加载规则失败：\(r.out.trimmingCharacters(in: .whitespacesAndNewlines))")
         }
@@ -280,7 +297,9 @@ final class Daemon {
             if let c = config, loadedRules != nil, pfEnabled(), anchorHasRules() {
                 // 规则在。utun 接口变了（代理重连换了编号）就重载一次。
                 if buildRules(c) != loadedRules {
-                    enableProtection(flushStates: false, reason: "隧道接口变化")
+                    // 关掉国内直连时要清空连接状态表，否则已建立的直连会继续通
+                    let cnTurnedOff = loadedRules?.contains("<ks_cn>") == true && !buildRules(c).contains("<ks_cn>")
+                    enableProtection(flushStates: cnTurnedOff, reason: "隧道接口或配置变化")
                 }
             } else if config != nil {
                 let wasLoaded = loadedRules != nil

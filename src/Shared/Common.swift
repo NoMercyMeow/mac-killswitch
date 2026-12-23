@@ -9,6 +9,8 @@ enum KS {
     static let configPath = supportDir + "/config.json"
     static let statePath = supportDir + "/state.json"
     static let rulesPath = supportDir + "/pf.rules"
+    /// 国内 IPv4 段列表，allow_cn_direct 打开时使用
+    static let cnListPath = supportDir + "/cn_ipv4.txt"
     static let tokenPath = supportDir + "/pf_token"
     static let logDir = "/Library/Logs/LocalKillSwitch"
     static let logPath = logDir + "/killswitch.log"
@@ -49,6 +51,9 @@ struct Config: Codable, Equatable {
     var tunnelAlertSeconds: Int
     /// 本地模式下发现受保护应用被打开时：warn = 提醒，block_and_kill = 自动关掉，off = 不管。缺省为 warn。
     var localModeGuard: String?
+
+    /// 保护模式下是否放行直连国内 IP。缺省为 false（只放行代理）。
+    var allowCnDirect: Bool?
 
     var guardPolicy: String { localModeGuard ?? "warn" }
 

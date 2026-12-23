@@ -10,6 +10,7 @@
   ],
   "local_mode_guard": "warn",
   "allow_lan": false,
+  "allow_cn_direct": false,
   "boot_protection": true,
   "captive_minutes": 3,
   "tunnel_alert_seconds": 3
