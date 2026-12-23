@@ -92,9 +92,26 @@ else
     [ -n "$RELAYS_JSON" ] || die "读不出原来的代理服务器设置，请重新运行并输入 n 重新填写。"
 fi
 
+# 放行国内 IP：默认不放行；更新时直接回车沿用原来的选择
+CN_DIRECT=false
+if sudo test -f "$SUPPORT/config.json"; then
+    if [ "$(sudo plutil -extract allow_cn_direct raw "$SUPPORT/config.json" 2>/dev/null || true)" = "true" ]; then CN_DIRECT=true; fi
+fi
+echo
+echo "要不要放行国内 IP？放行后，国内网站可以不走代理直接连，看视频更快；"
+echo "代价是这些国内网站会看到你的真实 IP，代理掉线时也一样。国外 IP 仍然只能走代理。"
+if [ "$CN_DIRECT" = true ]; then
+    read -r -p "现在是“放行”。直接回车保持，输入 n 改为不放行：" ANS
+    if [ "${ANS:-}" = "n" ]; then CN_DIRECT=false; fi
+else
+    read -r -p "现在是“不放行”。直接回车保持，输入 y 改为放行：" ANS
+    if [ "${ANS:-}" = "y" ]; then CN_DIRECT=true; fi
+fi
+
 TMP="$(mktemp)"
 # 把模板里的示例服务器换成你的
-awk -v r="$RELAYS_JSON" '
+awk -v r="$RELAYS_JSON" -v cn="$CN_DIRECT" '
+    /"allow_cn_direct"/ { print "  \"allow_cn_direct\": " cn ","; next }
     /"relay_servers"/ { print "  \"relay_servers\": " r ","; skip=1; next }
     skip && /\]/ { skip=0; next }
     !skip { print }
@@ -122,9 +139,10 @@ sudo cp "$BUILD/killswitchd" "$SUPPORT/bin/killswitchd"
 sudo cp "$ROOT/scripts/恢复上网.command" "$SUPPORT/恢复上网.command"
 sudo cp "$ROOT/scripts/uninstall.sh" "$SUPPORT/uninstall.sh"
 sudo cp "$TMP" "$SUPPORT/config.json"
+sudo cp "$ROOT/resources/cn_ipv4.txt" "$SUPPORT/cn_ipv4.txt"
 sudo chown -R root:wheel "$SUPPORT" "$LOGDIR"
 sudo chmod 755 "$SUPPORT" "$SUPPORT/bin" "$SUPPORT/bin/killswitchd" "$SUPPORT/恢复上网.command" "$SUPPORT/uninstall.sh" "$LOGDIR"
-sudo chmod 644 "$SUPPORT/config.json"
+sudo chmod 644 "$SUPPORT/config.json" "$SUPPORT/cn_ipv4.txt"
 
 sudo rm -rf /Applications/KillSwitch.app
 sudo cp -R "$APP" /Applications/KillSwitch.app

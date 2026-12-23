@@ -65,7 +65,11 @@ xattr -cr <文件夹>
 改受保护应用列表，需要用管理员权限编辑这个文件，保存后 2 秒内自动生效。
 
 `local_mode_guard` 决定本地模式下误开受保护应用时怎么办：`warn`（默认，弹窗提醒）、`block_and_kill`（自动关掉）、`off`（不管）。
-重新运行安装程序会保留代理服务器设置，其余设置恢复为新版默认值。
+`allow_cn_direct` 决定保护模式下能不能直连国内 IP：`false`（默认，只放行代理）、`true`（放行）。
+放行后，在 Shadowrocket 里设为 `DIRECT` 的国内网站可以不绕代理。代价是这些网站会看到你的真实 IP；代理掉线时，电脑上任何程序都能直连国内 IP。国外 IP 和普通 DNS 仍然被拦。
+名单在 `resources/cn_ipv4.txt`，来自 [china-operator-ip](https://github.com/gaoyifan/china-operator-ip)（MIT 许可）。
+
+重新运行安装程序会保留代理服务器和国内直连的选择，其余设置恢复为新版默认值。
 
 ## 卸载
 
@@ -90,6 +94,7 @@ bash "/Library/Application Support/LocalKillSwitch/uninstall.sh"
 
 - [ ] **正常上网**：小圆点绿色，打开 https://ipinfo.io 显示的是代理的 IP。
 - [ ] **代理断开**：在 Shadowrocket 里关掉连接。几秒内小圆点变黄并弹通知；网页打不开；ipinfo.io 打不开（而不是显示你家的 IP）。
+- [ ] **国内直连**（只在打开 `allow_cn_direct` 时测）：断开代理后，`curl -m 5 https://223.5.5.5` 能连上，`curl -m 5 https://1.1.1.1` 连不上，Claude 和 ChatGPT 打不开。
 - [ ] **代理恢复**：重新连上，小圆点变绿，网页恢复。
 - [ ] **强退 Shadowrocket**：Command + Q 退出 Shadowrocket 界面。观察小圆点：隧道可能还在（仍是绿色），这是正常的。
 - [ ] **IPv6 和 DNS**：保护模式下打开 https://ipleak.net，不应出现你家的 IP 或运营商的 DNS。
