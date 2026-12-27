@@ -92,19 +92,19 @@ else
     [ -n "$RELAYS_JSON" ] || die "读不出原来的代理服务器设置，请重新运行并输入 n 重新填写。"
 fi
 
-# 放行国内 IP：默认不放行；更新时直接回车沿用原来的选择
+# 国内直连：默认不允许；更新时直接回车沿用原来的选择
 CN_DIRECT=false
 if sudo test -f "$SUPPORT/config.json"; then
     if [ "$(sudo plutil -extract allow_cn_direct raw "$SUPPORT/config.json" 2>/dev/null || true)" = "true" ]; then CN_DIRECT=true; fi
 fi
 echo
-echo "要不要放行国内 IP？放行后，国内网站可以不走代理直接连，看视频更快；"
-echo "代价是这些国内网站会看到你的真实 IP，代理掉线时也一样。国外 IP 仍然只能走代理。"
+echo "要不要允许国内直连？允许后，Shadowrocket 里设为 DIRECT 的国内网站和应用可以不绕代理；"
+echo "哪些直连由 Shadowrocket 的规则决定。代理断开时会自动收回，国外 IP 始终只能走代理。"
 if [ "$CN_DIRECT" = true ]; then
-    read -r -p "现在是“放行”。直接回车保持，输入 n 改为不放行：" ANS
+    read -r -p "现在是“允许”。直接回车保持，输入 n 改为不允许：" ANS
     if [ "${ANS:-}" = "n" ]; then CN_DIRECT=false; fi
 else
-    read -r -p "现在是“不放行”。直接回车保持，输入 y 改为放行：" ANS
+    read -r -p "现在是“不允许”。直接回车保持，输入 y 改为允许：" ANS
     if [ "${ANS:-}" = "y" ]; then CN_DIRECT=true; fi
 fi
 

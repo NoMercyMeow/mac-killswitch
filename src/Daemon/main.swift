@@ -138,7 +138,9 @@ final class Daemon {
     }
 
     func buildRules(_ c: Config) -> String {
-        let cnDirect = (c.allowCnDirect ?? false) && !cnListBroken
+        // 只在代理隧道在线时放行国内 IP：隧道在线时由 Shadowrocket 的规则决定谁能直连，
+        // 隧道一断就收回，免得其他程序趁机直连。
+        let cnDirect = (c.allowCnDirect ?? false) && tunnelUp && !cnListBroken
             && FileManager.default.fileExists(atPath: KS.cnListPath)
         var lines: [String] = []
         lines.append("# 由 killswitchd 自动生成，请勿手动修改")
@@ -284,6 +286,12 @@ final class Daemon {
     func tick() {
         reloadConfig()
 
+        // 先查隧道再对规则：国内直连的放行跟着隧道走，断开后要在同一轮里收回
+        let up = checkTunnel()
+        if up != tunnelUp { logEvent(up ? "代理隧道已连接" : "代理隧道已断开") }
+        tunnelUp = up
+        if up { tunnelDownSince = nil } else if tunnelDownSince == nil { tunnelDownSince = Date() }
+
         // Wi-Fi 登录放行到时自动关门
         if state.mode == .local, let until = state.captiveUntil, Date().timeIntervalSince1970 >= until {
             state.mode = .protected
@@ -297,9 +305,9 @@ final class Daemon {
             if let c = config, loadedRules != nil, pfEnabled(), anchorHasRules() {
                 // 规则在。utun 接口变了（代理重连换了编号）就重载一次。
                 if buildRules(c) != loadedRules {
-                    // 关掉国内直连时要清空连接状态表，否则已建立的直连会继续通
+                    // 收回国内直连时（关掉开关，或隧道断开）要清空连接状态表，否则已建立的直连会继续通
                     let cnTurnedOff = loadedRules?.contains("<ks_cn>") == true && !buildRules(c).contains("<ks_cn>")
-                    enableProtection(flushStates: cnTurnedOff, reason: "隧道接口或配置变化")
+                    enableProtection(flushStates: cnTurnedOff, reason: "隧道状态或配置变化")
                 }
             } else if config != nil {
                 let wasLoaded = loadedRules != nil
@@ -310,11 +318,6 @@ final class Daemon {
                 lastError = configError
             }
         }
-
-        let up = checkTunnel()
-        if up != tunnelUp { logEvent(up ? "代理隧道已连接" : "代理隧道已断开") }
-        tunnelUp = up
-        if up { tunnelDownSince = nil } else if tunnelDownSince == nil { tunnelDownSince = Date() }
 
         runningProtected = scanProtected()
         localModeGuardCheck()

@@ -52,7 +52,7 @@ struct Config: Codable, Equatable {
     /// 本地模式下发现受保护应用被打开时：warn = 提醒，block_and_kill = 自动关掉，off = 不管。缺省为 warn。
     var localModeGuard: String?
 
-    /// 保护模式下是否放行直连国内 IP。缺省为 false（只放行代理）。
+    /// 保护模式下、代理隧道在线时，是否放行直连国内 IP。缺省为 false（只放行代理）。
     var allowCnDirect: Bool?
 
     var guardPolicy: String { localModeGuard ?? "warn" }
