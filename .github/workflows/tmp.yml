@@ -2,6 +2,7 @@ on: {push: {branches: [claude/project-thread-ewtqe0]}}
 permissions: {contents: read}
 jobs:
   t:
+    if: false
     runs-on: macos-15
     timeout-minutes: 10
     steps:
@@ -15,4 +16,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 ci/dns.py
+      - run: python3 ci/dns2.py
