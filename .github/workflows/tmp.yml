@@ -11,3 +11,8 @@ jobs:
           swiftc -O -target $T -o /tmp/killswitchd src/Shared/Common.swift src/Daemon/main.swift
           swiftc -O -target $T -parse-as-library -o /tmp/KillSwitch src/Shared/Common.swift src/Menu/MenuApp.swift
       - run: sudo bash ci/test.sh > /tmp/out.txt 2>&1; cat /tmp/out.txt
+  dns:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 ci/dns.py
